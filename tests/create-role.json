@@ -1,0 +1,5 @@
+{
+  "name": "Load Test Role",
+  "permissionCodes": ["VIEW_REPORTS", "EXPORT_DATA"],
+  "isActive": true
+}

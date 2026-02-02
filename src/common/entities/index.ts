@@ -1,0 +1,11 @@
+export * from './entities';
+export { Employee } from './employee.entity';
+export { Project } from './project.entity';
+export { AuditLog } from './audit-log.entity';
+export { WorkflowInstance } from './workflow-instance.entity';
+export { WorkflowTransition } from './workflow-transition.entity';
+export { ResourceAllocation } from './resource-allocation.entity';
+export { MasterDataCategory, MasterDataValue } from './master-data.entity';
+export { EmployeeSkill } from './employee-skill.entity';
+export { EmployeeCertification } from './employee-certification.entity';
+export { EmployeeDocument } from './employee-document.entity';

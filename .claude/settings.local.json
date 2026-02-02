@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(cd:*)",
+      "Read(//c/Users/**)",
+      "Bash(curl:*)",
+      "Bash(python -m json.tool:*)",
+      "Bash(npm run build:*)",
+      "Bash(sqlite3:*)",
+      "Bash(python:*)",
+      "Bash(find:*)",
+      "Bash(npm run build:backend:*)",
+      "Bash(timeout 10s npm run start:dev:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run build:frontend:*)",
+      "Bash(PGPASSWORD=postgres123 psql:*)",
+      "Bash(node:*)",
+      "Bash(npx vite build)",
+      "Bash(tasklist:*)",
+      "Bash(findstr:*)",
+      "Bash(npx nest build:*)",
+      "Bash(npx ts-node:*)",
+      "Bash(netstat:*)",
+      "Bash(taskkill:*)",
+      "Bash(npm install:*)"
+    ]
+  }
+}

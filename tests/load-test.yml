@@ -1,0 +1,121 @@
+# Artillery Load Test Configuration
+# Run with: artillery run tests/load-test.yml
+
+config:
+  target: "http://localhost:3000"
+  phases:
+    # Warm-up phase
+    - duration: 10
+      arrivalRate: 5
+      name: "Warm-up"
+
+    # Ramp-up phase
+    - duration: 30
+      arrivalRate: 10
+      rampTo: 50
+      name: "Ramp-up load"
+
+    # Sustained load
+    - duration: 60
+      arrivalRate: 50
+      name: "Sustained load"
+
+    # Spike test
+    - duration: 20
+      arrivalRate: 100
+      name: "Spike"
+
+    # Cool-down
+    - duration: 10
+      arrivalRate: 10
+      name: "Cool-down"
+
+  # Performance thresholds
+  ensure:
+    maxErrorRate: 1  # Max 1% error rate
+    p95: 500         # 95th percentile < 500ms
+    p99: 1000        # 99th percentile < 1000ms
+
+scenarios:
+  - name: "User Management API Test"
+    weight: 40
+    flow:
+      # Get all users
+      - get:
+          url: "/api/roles/users"
+          capture:
+            - json: "$[0].id"
+              as: "userId"
+
+      # Get specific user
+      - get:
+          url: "/api/roles/users/{{ userId }}"
+
+      # Get user roles
+      - get:
+          url: "/api/roles/users/{{ userId }}/effective-permissions"
+
+  - name: "Roles API Test"
+    weight: 30
+    flow:
+      # Get functional roles
+      - get:
+          url: "/api/roles/functional"
+
+      # Get operational roles
+      - get:
+          url: "/api/roles/operational"
+
+      # Get domains
+      - get:
+          url: "/api/roles/domains"
+
+      # Get permissions
+      - get:
+          url: "/api/roles/permissions"
+
+  - name: "Create and Update Operations"
+    weight: 20
+    flow:
+      # Create operational role
+      - post:
+          url: "/api/roles/operational"
+          json:
+            name: "Load Test Role {{ $randomString() }}"
+            permissionCodes: ["VIEW_REPORTS", "EXPORT_DATA"]
+          capture:
+            - json: "$.id"
+              as: "roleId"
+
+      # Update the role
+      - patch:
+          url: "/api/roles/operational/{{ roleId }}"
+          json:
+            name: "Updated Load Test Role {{ $randomString() }}"
+            isActive: false
+
+      # Delete the role
+      - delete:
+          url: "/api/roles/operational/{{ roleId }}"
+
+  - name: "User Assignment Operations"
+    weight: 10
+    flow:
+      # Get a user
+      - get:
+          url: "/api/roles/users"
+          capture:
+            - json: "$[0].id"
+              as: "testUserId"
+
+      # Assign functional role
+      - post:
+          url: "/api/roles/users/{{ testUserId }}/functional-role"
+          json:
+            functionalRoleId: 1
+
+      # Add operational role
+      - post:
+          url: "/api/roles/users/{{ testUserId }}/operational-role"
+          json:
+            operationalRoleId: 1
