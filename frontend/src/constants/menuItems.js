@@ -2,7 +2,7 @@
  * Menu Configuration Constants
  */
 
-import { Lock, Settings, Users, LayoutDashboard, FolderKanban, FileText, Clock, Calendar, TrendingUp, UserCircle, Zap, Award } from 'lucide-react';
+import { Lock, Settings, Users, LayoutDashboard, FolderKanban, FileText, Clock, Calendar, TrendingUp, UserCircle, Zap, Award, Building2 } from 'lucide-react';
 
 // Role & Access Management submenu tabs
 export const roleTabs = [
@@ -28,4 +28,5 @@ export const topLevelMenuItems = [
   { id: 'resource-allocation', name: 'Resource Allocation', icon: TrendingUp, locked: false, requiredPermissions: ['RESOURCE_VIEW'] },
   { id: 'configuration', name: 'Configuration', icon: Settings, locked: false, requiredPermissions: ['CONFIG_VIEW'] },
   { id: 'audit-logs', name: 'Audit Logs', icon: Clock, locked: false, requiredPermissions: ['AUDIT_VIEW'] },
+  {id:'cost-centres', name:'Cost-Centres', icon:Building2, locked: false }
 ];

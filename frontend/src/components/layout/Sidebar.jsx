@@ -43,6 +43,7 @@ const Sidebar = ({
     'functional': '/roles/functional',
     'operational': '/roles/operational',
     'users': '/roles/users',
+    'cost-centres': '/costCentres',
   };
 
   const handleMenuClick = (item) => {

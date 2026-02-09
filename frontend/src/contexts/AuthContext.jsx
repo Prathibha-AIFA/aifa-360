@@ -1,24 +1,28 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { useMsal, useIsAuthenticated } from '@azure/msal-react';
 import { InteractionStatus } from '@azure/msal-browser';
 import { loginRequest } from '../config/authConfig';
 
-// Idle timeout in milliseconds (default: 30 minutes)
+// Idle timeout (30 minutes)
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 const AuthContext = createContext(undefined);
 
-// Standalone token acquisition — used by api.js without needing React context
+// Standalone MSAL reference for api.js
 let msalInstanceRef = null;
 
 export const setMsalInstance = (instance) => {
   msalInstanceRef = instance;
 };
 
-/**
- * Acquires an access token silently using the MSAL instance.
- * Called by the API utility to attach Bearer tokens to requests.
- */
 export const getAccessToken = async () => {
   if (!msalInstanceRef) return null;
 
@@ -32,7 +36,6 @@ export const getAccessToken = async () => {
     });
     return response.accessToken;
   } catch (error) {
-    // Silent token acquisition failed — force interactive login
     console.error('Silent token acquisition failed:', error);
     try {
       await msalInstanceRef.acquireTokenRedirect(loginRequest);
@@ -52,30 +55,38 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Access control enforcement toggle — persisted in localStorage
+  // Access-control toggle
   const [accessControlEnabled, setAccessControlEnabled] = useState(() => {
     const stored = localStorage.getItem('access-control-enabled');
     return stored === null ? true : stored === 'true';
   });
 
-  // Role simulator state (for SYSTEM_ADMIN testing)
+  // Role simulation (SYSTEM_ADMIN testing)
   const [simulatedPermissions, setSimulatedPermissions] = useState(null);
 
-  // Store MSAL instance for the standalone getAccessToken function
+  //  Guards to prevent request storms
+  const isFetchingRef = useRef(false);
+  const rateLimitHitRef = useRef(false);
+
+  // Store MSAL instance globally
   useEffect(() => {
     setMsalInstance(instance);
   }, [instance]);
 
   /**
-   * Fetches the user profile from the backend /api/auth/me endpoint.
-   * The backend validates the Azure AD token and returns the user
-   * with their functional role, operational roles, and resolved permissions.
+   * Fetch user profile (/api/auth/me)
    */
   const fetchUserProfile = useCallback(async () => {
     if (!isAuthenticated || accounts.length === 0) {
       setIsLoading(false);
       return;
     }
+
+    if (isFetchingRef.current || rateLimitHitRef.current) {
+      return;
+    }
+
+    isFetchingRef.current = true;
 
     try {
       setIsLoading(true);
@@ -93,6 +104,12 @@ export const AuthProvider = ({ children }) => {
         },
       });
 
+      //  HARD STOP on 429
+      if (response.status === 429) {
+        rateLimitHitRef.current = true;
+        throw new Error('RATE_LIMIT');
+      }
+
       if (!response.ok) {
         throw new Error(`Failed to fetch user profile: ${response.status}`);
       }
@@ -102,54 +119,65 @@ export const AuthProvider = ({ children }) => {
       setPermissions(userData.permissions || []);
     } catch (err) {
       console.error('Error fetching user profile:', err);
-      setError(err.message);
+
+      if (err.message === 'RATE_LIMIT') {
+        setError('Too many requests. Please try again later.');
+      } else {
+        setError(err.message);
+      }
     } finally {
+      isFetchingRef.current = false;
       setIsLoading(false);
     }
   }, [isAuthenticated, accounts, instance]);
 
-  // Fetch user profile once authenticated
+  // Fetch profile once authentication is settled
   useEffect(() => {
-    if (isAuthenticated && inProgress === InteractionStatus.None) {
+    if (
+      isAuthenticated &&
+      inProgress === InteractionStatus.None &&
+      !currentUser &&
+      !rateLimitHitRef.current
+    ) {
       fetchUserProfile();
     } else if (!isAuthenticated && inProgress === InteractionStatus.None) {
       setIsLoading(false);
     }
-  }, [isAuthenticated, inProgress, fetchUserProfile]);
+  }, [isAuthenticated, inProgress, currentUser, fetchUserProfile]);
 
   const login = useCallback(() => {
     instance.loginRedirect(loginRequest);
   }, [instance]);
 
   const logout = useCallback(async () => {
-    // Record logout event in audit logs before MSAL redirect
     try {
-      const tokenResponse = await instance.acquireTokenSilent({
-        ...loginRequest,
-        account: accounts[0],
-      });
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${tokenResponse.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      if (accounts.length > 0) {
+        const tokenResponse = await instance.acquireTokenSilent({
+          ...loginRequest,
+          account: accounts[0],
+        });
+
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokenResponse.accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+      }
     } catch (err) {
-      // Best-effort — proceed with logout even if audit call fails
       console.warn('Failed to record logout event:', err);
     }
 
-    // Clear MSAL cache locally without navigating to Microsoft's logout page
     await instance.logoutRedirect({
       account: accounts[0],
       onRedirectNavigate: () => false,
     });
-    // Reload to show login page with logged-out indicator
+
     window.location.replace(`${window.location.origin}?logged_out`);
   }, [instance, accounts]);
 
-  // Idle session timeout — logs out user after inactivity
+  // ⏱ Idle timeout logout
   const idleTimerRef = useRef(null);
 
   useEffect(() => {
@@ -164,29 +192,24 @@ export const AuthProvider = ({ children }) => {
     };
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-    events.forEach((evt) => window.addEventListener(evt, resetIdleTimer));
-    resetIdleTimer(); // start the timer immediately
+    events.forEach(evt => window.addEventListener(evt, resetIdleTimer));
+    resetIdleTimer();
 
     return () => {
-      events.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
+      events.forEach(evt => window.removeEventListener(evt, resetIdleTimer));
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     };
   }, [isAuthenticated, logout]);
 
-  /**
-   * Check if the current user has a specific permission.
-   */
+  // Permission helpers
   const hasPermission = useCallback(
     (permissionCode) => permissions.includes(permissionCode),
-    [permissions],
+    [permissions]
   );
 
-  /**
-   * Check if the current user has any of the given permissions.
-   */
   const hasAnyPermission = useCallback(
-    (permissionCodes) => permissionCodes.some((code) => permissions.includes(code)),
-    [permissions],
+    (permissionCodes) => permissionCodes.some(code => permissions.includes(code)),
+    [permissions]
   );
 
   const toggleAccessControl = useCallback((enabled) => {
@@ -194,23 +217,22 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('access-control-enabled', String(enabled));
   }, []);
 
-  // Effective permissions: simulated (if active) > real permissions
-  // null when enforcement is off (means everything is accessible)
   const effectivePermissions = useMemo(() => {
     if (!accessControlEnabled) return null;
     if (simulatedPermissions) return simulatedPermissions;
     return permissions;
   }, [accessControlEnabled, simulatedPermissions, permissions]);
 
-  /**
-   * Check if user can access a screen based on required permissions.
-   * Used by sidebar filtering and route guards.
-   */
-  const canAccess = useCallback((requiredPermissions) => {
-    if (!requiredPermissions || requiredPermissions.length === 0) return true;
-    if (effectivePermissions === null) return true;
-    return requiredPermissions.some(code => effectivePermissions.includes(code));
-  }, [effectivePermissions]);
+  const canAccess = useCallback(
+    (requiredPermissions) => {
+      if (!requiredPermissions || requiredPermissions.length === 0) return true;
+      if (effectivePermissions === null) return true;
+      return requiredPermissions.some(code =>
+        effectivePermissions.includes(code)
+      );
+    },
+    [effectivePermissions]
+  );
 
   const value = {
     currentUser,
@@ -222,7 +244,10 @@ export const AuthProvider = ({ children }) => {
     logout,
     hasPermission,
     hasAnyPermission,
-    refreshUser: fetchUserProfile,
+    refreshUser: () => {
+      rateLimitHitRef.current = false;
+      fetchUserProfile();
+    },
     accessControlEnabled,
     toggleAccessControl,
     canAccess,

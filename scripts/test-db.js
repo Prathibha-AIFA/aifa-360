@@ -1,4 +1,4 @@
-require("dotenv").config();   // 👈 MUST be first
+require("dotenv").config();   
 
 const pool = require("../src/config/db");
 

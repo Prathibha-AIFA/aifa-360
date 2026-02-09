@@ -90,6 +90,7 @@ async function runSeed() {
     }
 
     console.log('\n✅ Seed completed successfully!');
+    console.log(seedSampleData, 'Sample data seeded:', includeSampleData);
     await AppDataSource.destroy();
     process.exit(0);
   } catch (error) {

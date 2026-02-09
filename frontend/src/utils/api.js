@@ -3,7 +3,7 @@
  * Automatically attaches Azure AD Bearer token to all requests.
  */
 
-import { API_BASE } from '@/constants/api';
+import { API_BASE } from '../constants/api';
 import { getAccessToken } from '@/contexts/AuthContext';
 
 /**

@@ -11,6 +11,7 @@ import { ResourceAllocationsModule } from './modules/resource-allocations/resour
 import { MasterDataModule } from './modules/master-data/master-data.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { MyProfileModule } from './modules/my-profile/my-profile.module';
+import { CostCentreModule } from './modules/cost_centre/costCentre.module';
 import {
   ApprovalDomain,
   Permission,
@@ -29,6 +30,7 @@ import {
   EmployeeCertification,
   EmployeeDocument,
 } from './common/entities';
+import { costCentre } from './common/entities/costCentre.entity';
 
 @Module({
   imports: [
@@ -73,6 +75,7 @@ import {
         EmployeeSkill,
         EmployeeCertification,
         EmployeeDocument,
+        costCentre
       ],
 
       synchronize: process.env.DB_SYNCHRONIZE === 'true',
@@ -97,6 +100,7 @@ import {
     ResourceAllocationsModule,
     MasterDataModule,
     MyProfileModule,
+    CostCentreModule
   ],
 })
 export class AppModule {}

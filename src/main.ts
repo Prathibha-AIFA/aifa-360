@@ -69,8 +69,8 @@ async function bootstrap() {
 
   // Rate limiting: prevent abuse
   const apiLimiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '90000000', 10), // default 15 min
-    max: parseInt(process.env.RATE_LIMIT_MAX || '10000', 10), // default 100 requests per window
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '90000', 20), // default 15 min
+    max: parseInt(process.env.RATE_LIMIT_MAX || '10000', 20), // default 100 requests per window
     standardHeaders: true,
     legacyHeaders: false,
     message: { statusCode: 429, message: 'Too many requests, please try again later.' },

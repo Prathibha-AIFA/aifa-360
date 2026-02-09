@@ -35,6 +35,7 @@ import MySkills from './pages/MySpace/MySkills';
 import MyCertifications from './pages/MySpace/MyCertifications';
 import MyDocuments from './pages/MySpace/MyDocuments';
 import AccountSettings from './pages/AccountSettings/AccountSettings';
+import CostCentres from './pages/costCentres/CostCentres';
 
 // Initialize MSAL instance (singleton — created once on module load)
 const msalInstance = new PublicClientApplication(msalConfig);
@@ -103,6 +104,7 @@ const App = () => {
                 <Route element={<AdminLayout />}>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/costCentres" element={<CostCentres/>} />
                   <Route path="/employees" element={<PermissionGate requiredPermissions={['EMPLOYEE_VIEW']}><EmployeesList /></PermissionGate>} />
                   <Route path="/employees/add" element={<PermissionGate requiredPermissions={['EMPLOYEE_CREATE']}><EmployeeForm /></PermissionGate>} />
                   <Route path="/employees/:id/:mode" element={<PermissionGate requiredPermissions={['EMPLOYEE_VIEW']}><EmployeeForm /></PermissionGate>} />
